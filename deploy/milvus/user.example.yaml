@@ -1,0 +1,12 @@
+# Copy to user.yaml and configure a local DashScope API key.
+credential:
+  dashscope_apikey:
+    apikey: "REPLACE_WITH_DASHSCOPE_API_KEY"
+
+function:
+  rerank:
+    model:
+      providers:
+        ali:
+          credential: dashscope_apikey
+          # url: https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank

@@ -1,0 +1,37 @@
+# Local credentials and service configuration
+.env
+.env.*
+!.env.example
+/deploy/milvus/user.yaml
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editors and local assistant state
+.idea/
+.vscode/
+.workbuddy/
+.codex/
+.DS_Store
+Thumbs.db
+
+# Python, notebooks and local evaluation output
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+/agent-service/evals/reports/
+/agent-service/data/
+
+# Frontend builds and local service data
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+*.sqlite*
+*.dump
+/deploy/volumes/

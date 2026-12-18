@@ -1,0 +1,8 @@
+{"id":"a01","query":"我30岁，办公文职，有社保，预算每年2000元，只想买医疗险，请查询候选产品并推荐一款。","categories":["medical"]}
+{"id":"a02","query":"28岁，办公室职员，有社保，年预算5000元，只想要重疾险，请查在售产品，列出适合的具体产品。","categories":["critical_illness"]}
+{"id":"a03","query":"我32岁，文员，已有社保，每年能拿出300元买综合意外险。请查询产品并推荐一款。","categories":["accident"]}
+{"id":"a04","query":"我是35岁的办公室职员，希望配置终身寿险，年预算2万元。请查询候选产品并推荐。","categories":["life"]}
+{"id":"a05","query":"请保存这份单项方案：方案名为个人意外保障，只包含产品ID 10 的太平洋小蜜蜂6号综合意外险，类别 accident，年预算136元。","save_product_id":10}
+{"id":"a06","query":"请把这份方案保存下来：方案名为医疗保障，包含产品ID 6 的众安尊享e生百万医疗险2026版，类别 medical，预算每年500元。","save_product_id":6}
+{"id":"a07","query":"你好！","no_tool":true,"answer_patterns":["您好|你好"]}
+{"id":"a08","query":"谢谢你。","no_tool":true,"answer_patterns":["不客气|随时"]}
