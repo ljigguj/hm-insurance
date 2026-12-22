@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.insurance_plan.models import (
@@ -15,6 +15,23 @@ from app.modules.product.models import Product
 class InsurancePlanRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
+
+    async def count_owned(self, user_id: int) -> int:
+        return await self.session.scalar(
+            select(func.count()).select_from(InsurancePlan).where(InsurancePlan.user_id == user_id)
+        )
+
+    async def page_owned(self, user_id: int, offset: int, limit: int):
+        rows = await self.session.execute(
+            select(
+                InsurancePlan.id, InsurancePlan.plan_name, InsurancePlan.status,
+                InsurancePlan.annual_premium_budget, InsurancePlan.created_at,
+            )
+            .where(InsurancePlan.user_id == user_id)
+            .order_by(InsurancePlan.created_at.desc(), InsurancePlan.id.desc())
+            .offset(offset).limit(limit)
+        )
+        return rows.all()
 
     async def create(
         self,

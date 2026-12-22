@@ -554,6 +554,60 @@ a {
   font-size: 13px;
 }
 
+.memory-suggestion,
+.memory-item {
+  border: 1px solid #d8e6e3;
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.memory-suggestion,
+.memory-item--draft {
+  background: #f1faf7;
+  border-color: #b9e1d7;
+}
+
+.memory-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.memory-suggestion p,
+.memory-item p,
+.memory-note,
+.memory-item small {
+  color: #536866;
+  line-height: 1.65;
+  margin: 6px 0 12px;
+}
+
+.memory-suggestion p {
+  margin-bottom: 0;
+}
+
+.memory-item small {
+  margin-left: 12px;
+}
+
+.memory-item .ant-btn + .ant-btn {
+  margin-left: 6px;
+}
+
+@media (max-width: 390px) {
+  .advisor-header > div:last-child {
+    gap: 4px;
+  }
+
+  .advisor-header button {
+    padding-inline: 8px;
+  }
+}
+
 .advisor-workspace {
   display: grid;
   gap: 18px;

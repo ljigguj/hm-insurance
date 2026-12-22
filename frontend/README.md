@@ -1,20 +1,17 @@
-# frontend
+# 安心保前端
 
-React + Ant Design 保险商城和智能客服前端。
-
-当前状态：M0 最小启动骨架。
+基于 React、TypeScript 和 Ant Design 的保险商城与智能顾问页面，支持产品筛选、流式对话、条款引用、方案确认和记忆管理。
 
 ## 本地运行
 
+先按[仓库启动说明](../README.md#本地运行)准备基础服务并启动后端。然后在 `frontend` 目录执行以下命令。
+
 ```powershell
-docker compose up frontend --build
+npm ci
+npm run dev
 ```
 
-访问：
-
-```text
-http://localhost:5173
-```
+访问[商城首页](http://localhost:5173/)或[智能顾问](http://localhost:5173/advisor)。运行 `npm run build` 检查 TypeScript 类型并生成 `dist/` 生产构建。
 
 ## 后端地址配置
 

@@ -28,8 +28,9 @@ import {
 } from './api';
 import { formatCategoryLabel } from './categoryLabels';
 import { MarkdownMessage } from './MarkdownMessage';
+import { MemoryDrawer } from './MemoryDrawer';
 import type { AdditionalInfo, AdditionalPolicy, AdditionalProduct, AuthSession, ClauseSource, PlanInterrupt } from './types';
-import type { ChatMessage, ChatThread } from './types';
+import type { ChatMessage, ChatThread, ProfileDraft } from './types';
 
 interface AdvisorPageProps {
   session: AuthSession;
@@ -54,6 +55,8 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingInterrupt, setPendingInterrupt] = useState<PlanInterrupt | null>(null);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [drafts, setDrafts] = useState<ProfileDraft[]>([]);
   const [renamingThread, setRenamingThread] = useState<ChatThread | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [rejectReasonOpen, setRejectReasonOpen] = useState(false);
@@ -197,12 +200,14 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
   }, [loadMessages, onSessionExpired, accessToken, threadStorageKey]);
 
   useEffect(() => {
+    setDrafts([]);
+    setMemoryOpen(false);
     if (activeThreadId) sessionStorage.setItem(threadStorageKey, activeThreadId);
   }, [activeThreadId, threadStorageKey]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, sending]);
+  }, [messages, sending, drafts]);
 
   useEffect(() => {
     const planIds = planIdsKey ? planIdsKey.split('|') : [];
@@ -233,6 +238,7 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
   async function sendMessage() {
     const content = input.trim();
     if (!content || sending) return;
+    setDrafts([]);
     setInput('');
     setSending(true);
     setError(null);
@@ -245,6 +251,7 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
         { role: 'assistant', content: '' },
       ]);
       await streamChat(accessToken, threadId, { message: content }, {
+        onMemorySuggestion: setDrafts,
         onMessage: appendAssistantChunk,
         onAdditionalInfo: appendAdditionalInfo,
         onInterrupt: (interrupt) => {
@@ -344,9 +351,20 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
         </div>
         <div>
           <span>{session.user.displayName || session.user.username}</span>
+          <Button onClick={() => setMemoryOpen(true)}>记忆管理</Button>
           <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
         </div>
       </header>
+      {memoryOpen && (
+        <MemoryDrawer
+          key={session.user.id}
+          accessToken={accessToken}
+          drafts={drafts}
+          onDismiss={(subject) => setDrafts((items) => items.filter((item) => item.subject !== subject))}
+          onClose={() => setMemoryOpen(false)}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
       <main className="advisor-workspace">
         <aside className="thread-panel">
           <Button block type="primary" disabled={sending} icon={<PlusOutlined />} onClick={() => void startNewThread()}>
@@ -421,6 +439,18 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onApplyProduct 
                   </div>
                 </div>
               ))
+            )}
+            {drafts.length > 0 && (
+              <div className="memory-suggestion">
+                <div>
+                  <strong>要在以后的咨询中使用这份资料吗？</strong>
+                  <p>{drafts.map((item) => item.subject).join('、')}的资料待核对，确认后才会保存。</p>
+                </div>
+                <div>
+                  <Button type="text" onClick={() => setDrafts([])}>本次不保存</Button>
+                  <Button type="primary" onClick={() => setMemoryOpen(true)}>查看并确认</Button>
+                </div>
+              </div>
             )}
             {pendingInterrupt ? (
               <PlanInterruptCard

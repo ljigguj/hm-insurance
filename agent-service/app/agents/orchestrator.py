@@ -3,7 +3,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 from app.agents.chitchat import init_chitchat_agent
-from app.agents.schemas import InsuranceAgentState, Intent
+from app.agents.memory_context import summarize_turns
 from .intent_router import intent_router
 from app.agents.insurance_advisor import init_insurance_agent
 from app.agents.schemas import InsuranceAgentContext, InsuranceAgentState, Intent
@@ -13,7 +13,9 @@ from app.agents.schemas import InsuranceAgentContext, InsuranceAgentState, Inten
 async def route_node(
     state: InsuranceAgentState,
 ) -> Command[Intent]:
-    """意图识别节点，后续再完善"""
+    """意图识别并增量更新当前会话的摘要。"""
+    summary = summarize_turns(state["messages"], state.get("dialog_summary"))
+    summary_update = {"dialog_summary": summary} if summary else {}
     # 1.获取active_workflow，也就是上一轮会话的工作流
     previous_workflow = state.get("active_workflow", "")
     # 2.获取上轮AI消息
@@ -27,6 +29,7 @@ async def route_node(
     if isinstance(result, str):
         return Command(
             update={
+                **summary_update,
                 "messages": [AIMessage(content=result)],
                 "previous_workflow": previous_workflow,
                 "active_workflow": "chitchat",
@@ -37,6 +40,7 @@ async def route_node(
     # 4.2.返回RouteResult，记录上轮工作流、本轮工作流
     return Command(
         update={
+            **summary_update,
             "previous_workflow": previous_workflow,
             "active_workflow": result.intent
         },

@@ -47,6 +47,30 @@ class InsurancePlanService:
             raise PlanNotFound
         return await self._detail(plan)
 
+    async def list_for_advisor(self, user_id: int, offset: int = 0) -> dict:
+        """只返回本次答复需要的方案字段，不复制旧画像和投保人信息。"""
+        limit = 5
+        plans = await self.repository.page_owned(user_id, offset, limit + 1)
+        items = await self.repository.list_items(user_id, {p.id for p in plans[:limit]})
+        return {
+            "next_offset": offset + limit if len(plans) > limit else None,
+            "plans": [
+                {
+                    "plan_name": plan.plan_name,
+                    "created_at": plan.created_at.isoformat(),
+                    "status": plan.status,
+                    "annual_premium_budget": plan.annual_premium_budget,
+                    "items": [
+                        item.model_dump(include={
+                            "product_name", "product_id", "category", "annual_premium_budget", "status"
+                        }, mode="json")
+                        for item in items if item.plan_id == plan.id
+                    ],
+                }
+                for plan in plans[:limit]
+            ],
+        }
+
     async def mark_item_insured(
         self, user_id: int, plan_id: UUID, item_id: UUID
     ) -> InsurancePlanDetail:

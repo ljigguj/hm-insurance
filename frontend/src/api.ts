@@ -4,6 +4,8 @@ import type {
   ChatThread,
   InsuranceCategory,
   PlanInterrupt,
+  ProfileDraft,
+  SavedProfile,
   Product,
 } from './types';
 
@@ -30,7 +32,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new ApiError(error?.detail ?? error?.message ?? '请求失败，请稍后重试', response.status);
+    const detail = typeof error?.detail === 'string' ? error.detail : error?.message;
+    throw new ApiError(detail ?? '请求失败，请稍后重试', response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -136,15 +139,36 @@ export async function deleteChatThread(accessToken: string, threadId: string): P
   });
 }
 
+export function listProfiles(accessToken: string) {
+  return authorizedRequest<SavedProfile[]>('/memories', accessToken);
+}
+
+export function confirmProfile(accessToken: string, profile: ProfileDraft) {
+  return authorizedRequest<SavedProfile>('/memories', accessToken, {
+    method: 'PUT',
+    body: JSON.stringify({ ...profile, confirmed: true }),
+  });
+}
+
+export function deleteProfile(accessToken: string, profile: SavedProfile) {
+  return authorizedRequest<void>(
+    `/memories/${encodeURIComponent(profile.subject)}?revision=${encodeURIComponent(profile.revision)}`,
+    accessToken, { method: 'DELETE' },
+  );
+}
+
+interface StreamHandlers {
+  onMessage: (chunk: string) => void;
+  onAdditionalInfo?: (info: unknown) => void;
+  onInterrupt?: (interrupt: PlanInterrupt) => void;
+  onMemorySuggestion?: (suggestions: ProfileDraft[]) => void;
+}
+
 export async function streamChat(
   accessToken: string,
   threadId: string,
   input: { message?: string; decision?: Record<string, unknown> },
-  handlers: {
-    onMessage: (chunk: string) => void;
-    onAdditionalInfo?: (info: unknown) => void;
-    onInterrupt?: (interrupt: PlanInterrupt) => void;
-  },
+  handlers: StreamHandlers,
 ): Promise<void> {
   const response = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
@@ -177,11 +201,7 @@ export async function streamChat(
 
 function handleSseEvent(
   eventText: string,
-  handlers: {
-    onMessage: (chunk: string) => void;
-    onAdditionalInfo?: (info: unknown) => void;
-    onInterrupt?: (interrupt: PlanInterrupt) => void;
-  },
+  handlers: StreamHandlers,
 ) {
   const lines = eventText.split(/\r?\n/);
   const event = lines.find((line) => line.startsWith('event:'))?.slice(6).trim();
@@ -192,6 +212,11 @@ function handleSseEvent(
   if (!data) return;
   if (event === 'message') {
     handlers.onMessage(parseSseMessage(data));
+    return;
+  }
+  if (event === 'memory_suggestion') {
+    const drafts = parseJsonLike(data);
+    if (Array.isArray(drafts)) handlers.onMemorySuggestion?.(drafts);
     return;
   }
   if (event === 'interrupt') {

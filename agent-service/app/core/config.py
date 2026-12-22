@@ -57,7 +57,7 @@ class DatabaseSettings(EnvSettings):
 class LLMSettings(EnvSettings):
     """模型相关配置"""
     api_key: SecretStr = Field(alias="DASHSCOPE_API_KEY", min_length=1)
-    chat_model: str = Field(alias="CHAT_MODEL", default="qwen4-max", min_length=1)
+    chat_model: str = Field(alias="CHAT_MODEL", default="qwen3.8-omni-flash", min_length=1)
     base_url: str = Field(alias="OPENAI_BASE_URL")
 
 class LoggingSettings(EnvSettings):

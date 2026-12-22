@@ -15,6 +15,8 @@ from app.agents.insurance_advisor import init_insurance_agent
 from app.modules.auth.router import router as auth_router
 from app.modules.chat.router import router as chat_router
 from app.modules.insurance_plan.router import router as insurance_plan_router
+from app.modules.memory.router import router as memory_router
+from app.modules.memory.models import UserProfile
 #日志配置
 configure_logging(settings.logging.level)
 #获取日志记录器
@@ -26,11 +28,14 @@ logger = get_logger(__name__) #日志名称就为app.main
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"【{settings.app.name}】应用启动中...")
-    from app.infra.database import check_database, close_database
+    from app.infra.database import check_database, close_database, engine
     from app.rag import close_rag  # 导入模块就会初始化
     try:
         # 1.检查业务数据库连接
         await check_database()
+        # 现有部署不会重新执行 Docker init 脚本，只补建缺失的画像表。
+        async with engine.begin() as conn:
+            await conn.run_sync(UserProfile.__table__.create, checkfirst=True)
         # 2.初始化Checkpointer
         checkpointer = await init_checkpointer()
         # 3.初始化保险顾问Agent
@@ -79,6 +84,7 @@ app.include_router(chat_thread_router)
 app.include_router(chat_router)
 app.include_router(auth_router)
 app.include_router(insurance_plan_router)
+app.include_router(memory_router)
 #测试接口，健康检查
 @app.get("/healthy", summary="健康检查接口") #当异步函数通过 await 等待网络请求、数据库等操作时，程序可以利用等待的时间处理其他请求。
 async def healthy() -> dict[str,str]:

@@ -14,7 +14,7 @@ SYSTEM_PROMPT = """
 你是保险商城智能客服的意图识别节点，请判断用户消息应该交给哪个工作流。
 
 intent只能从以下选项中选择：
-- recommendation_plan：保险产品咨询、产品条款、保险推荐、方案管理和投保咨询
+- recommendation_plan：保险产品咨询、产品条款、保险推荐、查询已保存的方案、投保进度、用户及家人画像和预算偏好（包括询问是否还记得）
 - claim：报案、理赔责任、理赔材料、理赔流程和理赔进度
 - human_handoff：投诉、高风险问题或用户明确要求人工服务
 - chitchat：与保险业务无关的普通聊天
@@ -44,12 +44,13 @@ class IntentRouter:
                 [
                     SystemMessage(content=SYSTEM_PROMPT),
                     HumanMessage(f"历史对话信息：{context}\n用户本轮消息：{message}\n"),
-                ]
+                ],
+                config={"tags": ["nostream"]},
             )
-            logger.info("模型意图识别完成", route_result=result)
+            logger.info("模型意图识别完成", intent=result.intent)
             return result
-        except Exception:
-            logger.exception("模型意图识别失败")
+        except Exception as exc:
+            logger.error("模型意图识别失败", error_type=type(exc).__name__)
             return RouteResult(
                 intent="fallback",
                 reason="模型意图识别失败",

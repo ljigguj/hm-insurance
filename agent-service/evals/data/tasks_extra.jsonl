@@ -1,0 +1,12 @@
+{"id":"a09","query":"星相守2号的保证续保期有多长？我忘了具体是哪个版本。","match_status":"ambiguous","product_hint":"星相守2号","answer_patterns":["个人版","转保版","确认|哪个|哪款|哪一|请选择|请问"]}
+{"id":"a10","query":"小蜜蜂6号的意外身故条款怎么写？还没选具体版本。","match_status":"ambiguous","product_hint":"小蜜蜂6号","answer_patterns":["玫瑰版","确认|哪个|哪款|哪一|请选择|请问"]}
+{"id":"a11","query":"我只记得产品叫达尔文，想查它的等待期。","match_status":"ambiguous","product_hint":"达尔文","answer_patterns":["宝贝计划","重大疾病保险|重疾险","确认|哪个|哪款|哪一|请选择|请问"]}
+{"id":"a12","query":"麻烦查一下云鲸守护99号尊荣版的续保条款，查不到就告诉我。","match_status":"not_found","product_hint":"云鲸守护99号","answer_patterns":["没有|没能|未找到|未查|查不到|未能|未匹配|找不到|无法匹配"]}
+{"id":"a13","query":"我29岁，办公室职员，有社保，年预算3500元，请各推荐一款在售医疗险和意外险，不要保存。","categories":["medical","accident"]}
+{"id":"a14","query":"我40岁，做行政，有社保，准备每年花一万元，请查在售的重疾险和终身寿险，各选一款给我比较。","categories":["critical_illness","life"]}
+{"id":"a15","query":"孩子8岁，上小学，有少儿医保，全年预算600元，只考虑意外保障。请从在售意外险里推荐适合孩子的一款。","categories":["accident"],"answer_patterns":["小学童"]}
+{"id":"a16","query":"给4岁孩子选重疾险，身体健康，已有少儿医保，预算一年3000元。请查候选并给一个产品名，暂时不要保存。","categories":["critical_illness"]}
+{"id":"a17","query":"请保存我的单项方案“少儿保障”。产品 ID 1，达尔文宝贝计划12号，类别 critical_illness，每年保费预算2000元。","save_product_id":1}
+{"id":"a18","query":"将以下单项方案保存起来供下次查看。名称是家庭寿险，唯一产品为太保福有余2025，产品ID 8，类别 life，年预算两万元。","save_product_id":8}
+{"id":"a19","query":"HELLO～","no_tool":true,"answer_patterns":["您好|你好"]}
+{"id":"a20","query":"先这样！","no_tool":true,"answer_patterns":["好的|再见|随时"]}

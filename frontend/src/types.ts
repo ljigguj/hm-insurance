@@ -1,5 +1,24 @@
 export type InsuranceCategory = 'medical' | 'critical_illness' | 'life' | 'accident';
 
+export interface ProfileFields {
+  age?: number | null;
+  occupation?: string | null;
+  has_social_security?: boolean | null;
+  annual_budget?: number | null;
+  preferences?: InsuranceCategory[];
+}
+
+export interface ProfileDraft {
+  subject: string;
+  fields: ProfileFields;
+  revision?: string | null;
+}
+
+export interface SavedProfile extends ProfileDraft {
+  revision: string;
+  updated_at: string;
+}
+
 export interface Product {
   id: number;
   name: string;

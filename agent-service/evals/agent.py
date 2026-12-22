@@ -36,22 +36,26 @@ async def intents(cases, timeout):
         yield row
 
 
-def summarize_call(call, matches, rejected):
+def summarize_call(call, matches, rejected, candidates):
     args = call["args"]
     name = call["name"]
     info = {"name": name}
     if not isinstance(args, dict):
         return {"name": name, "invalid": True}
+    if call.get("id") in rejected:
+        info["rejected"] = True
     if name == "match_product_name":
         product_name = args.get("product_name")
         if not isinstance(product_name, str) or not product_name.strip():
             return {"name": name, "invalid": True}
         info["product_name"] = product_name
-        info["product_id"] = matches.get(call.get("id"))
+        info["product_id"], info["match_status"] = matches.get(call.get("id"), (None, None))
     elif name == "query_product_clause":
         info["product_id"] = args.get("product_id")
         info["rejected"] = call.get("id") in rejected
         query = args.get("query")
+        info["query"] = query
+        info["k"] = args.get("k")
         info["valid_query"] = (
             isinstance(query, str) and bool(query.strip())
             and type(args.get("k")) is int and args["k"] > 0
@@ -63,6 +67,9 @@ def summarize_call(call, matches, rejected):
         ):
             return {"name": name, "invalid": True}
         info["categories"] = categories
+        info["premium_min"] = args.get("premium_min")
+        info["limit_per_category"] = args.get("limit_per_category", 5)
+        info["candidate_ids"] = candidates.get(call.get("id"), [])
     elif name == "save_insurance_plan":
         plan = args.get("plan")
         items = plan.get("items") if isinstance(plan, dict) else None
@@ -73,13 +80,16 @@ def summarize_call(call, matches, rejected):
 
 
 def extract_trace(messages, interrupts):
-    calls = []
-    products = []
-    sources = {}
-    ambiguous = set()
-    completed = set()
-    matches = {}
-    rejected = set()
+    #保存ai的操作
+    calls = [] #工具调用
+    products = [] #工具返回的保险产品名称
+    products_by_category = {}
+    sources = {} #rag返回的引用来源
+    ambiguous = set() #存在歧义的引用编号
+    completed = set() #成功执行的工具调用 ID
+    matches = {} #工具调用 ID 与真实产品 ID、匹配结果的映射
+    candidates = {}  # 每次候选查询实际返回的产品 ID
+    rejected = set() #执行失败的工具调用 ID
     for message in messages:
         if isinstance(message, AIMessage):
             calls.extend(message.tool_calls)
@@ -89,19 +99,28 @@ def extract_trace(messages, interrupts):
                 rejected.add(message.tool_call_id)
                 continue
             completed.add(message.tool_call_id)
-            if message.name == "match_product_name":
-                matches[message.tool_call_id] = message.artifact
-                continue
-            if message.name not in {"query_product_clause", "query_candidate_products"}:
+            if message.name not in {"query_product_clause", "query_candidate_products", "match_product_name"}:
                 continue
             try:
                 payload = json.loads(message.text)
             except ValueError:
+                if message.name == "match_product_name":
+                    matches[message.tool_call_id] = (message.artifact, None)
+                continue
+            if message.name == "match_product_name":
+                status = payload.get("status") if isinstance(payload, dict) else None
+                matches[message.tool_call_id] = (message.artifact, status)
                 continue
             if message.name == "query_candidate_products" and isinstance(payload, list):
-                products.extend(
-                    p["name"] for p in payload if isinstance(p, dict) and isinstance(p.get("name"), str)
-                )
+                candidates[message.tool_call_id] = [
+                    p["id"] for p in payload
+                    if isinstance(p, dict) and type(p.get("id")) is int
+                ]
+                for p in payload:
+                    if isinstance(p, dict) and isinstance(p.get("name"), str):
+                        products.append(p["name"])
+                        if isinstance(p.get("category"), str):
+                            products_by_category.setdefault(p["category"], []).append(p["name"])
             if message.name == "query_product_clause" and isinstance(payload, dict):
                 for key, doc in payload.items():
                     if not isinstance(doc, dict) or not isinstance(doc.get("content"), str):
@@ -115,9 +134,11 @@ def extract_trace(messages, interrupts):
     last = messages[-1]
     return {
         "answer": last.text if isinstance(last, AIMessage) and not last.tool_calls else "",
-        "calls": [summarize_call(call, matches, rejected) for call in calls],
+        "calls": [summarize_call(call, matches, rejected, candidates) for call in calls],
+        "advisor_stop_reason": last.response_metadata.get("advisor_stop_reason"),
         "tools_succeeded": all(call.get("id") in completed for call in calls),
         "products": products,
+        "products_by_category": products_by_category,
         "sources": sources,
         "ambiguous_refs": sorted(ambiguous),
         "interrupted": bool(interrupts),
@@ -128,21 +149,26 @@ def extract_trace(messages, interrupts):
     }
 
 
-async def run_task(graph, thread_id, query):
+async def run_task(graph, thread_id, query, timeout=None):
     messages = [HumanMessage(content=query)]
     interrupts = ()
-    async for event in graph.astream(
-        {"messages": messages},
-        config={"configurable": {"thread_id": thread_id}, "recursion_limit": 20},
-        context=InsuranceAgentContext(user_id=0),
-        stream_mode="values", subgraphs=True, version="v2",
-    ):
-        # 子图等待用户确认时，父图还没收到子图的工具调用消息。
-        current = event["data"].get("messages", [])
-        if len(current) >= len(messages):
-            messages = current
-        if event.get("interrupts"):
-            interrupts = event["interrupts"]
+    try:
+        async with asyncio.timeout(timeout):
+            async for event in graph.astream(
+                {"messages": messages},
+                config={"configurable": {"thread_id": thread_id}, "recursion_limit": 20},
+                context=InsuranceAgentContext(user_id=0),
+                stream_mode="values", subgraphs=True, version="v2",
+            ):
+                # 子图等待用户确认时，父图还没收到子图的工具调用消息。
+                current = event["data"].get("messages", [])
+                if len(current) >= len(messages):
+                    messages = current
+                if event.get("interrupts"):
+                    interrupts = event["interrupts"]
+    except Exception as exc:
+        # 保留异常发生前的调用轨迹。中间回复不能作为完成的回答参与评审。
+        return {**extract_trace(messages, interrupts), "error": type(exc).__name__, "answer": ""}
     return extract_trace(messages, interrupts)
 
 
@@ -155,8 +181,7 @@ async def tasks(cases, timeout, judge):
         row = {"case": case}
         thread_id = str(uuid4())
         try:
-            async with asyncio.timeout(timeout):
-                row.update(await run_task(graph, thread_id, case["query"]))
+            row.update(await run_task(graph, thread_id, case["query"], timeout))
             row["correct_tool"], row["task_completed"] = agent_outcome(row)
             if "product_id" in case and row["answer"]:
                 row["review"] = None

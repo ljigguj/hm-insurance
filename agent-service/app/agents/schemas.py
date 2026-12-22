@@ -1,14 +1,22 @@
 from dataclasses import dataclass
 from typing import Literal
-from typing import Annotated, Any
+from typing import Annotated, Any, NotRequired, TypedDict
 from langgraph.graph import MessagesState
 from pydantic import BaseModel, Field
+from app.modules.memory.schemas import SavedProfile
 
 @dataclass
 class InsuranceAgentContext:
     """一次请求中共享的用户信息"""
 
     user_id: int
+    profiles: tuple[SavedProfile, ...] = ()
+    saved_plan_count: int = 0
+
+
+class DialogSummary(TypedDict):
+    through_id: str
+    text: str
 
 # 路由意图常量
 Intent = Literal[
@@ -39,6 +47,7 @@ class InsuranceAgentState(MessagesState):
     """保险顾问主Graph状态"""
 
     previous_workflow: Intent
+    dialog_summary: NotRequired[DialogSummary]
     active_workflow: Intent
     additional_info: Annotated[  # 记录AI回答中的引用来源信息
         dict[str, AdditionalInfo],

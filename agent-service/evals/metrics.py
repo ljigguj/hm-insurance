@@ -88,10 +88,60 @@ def citation_ids(answer):
 
 def cited_documents(row):
     target = row["case"]["product_id"]
+    ambiguous = set(row.get("ambiguous_refs", []))
     return {
         key: source for key, source in row["sources"].items()
-        if source.get("product_id") == target and source.get("content")
+        if key not in ambiguous and type(source.get("product_id")) is int
+        and source["product_id"] == target and source.get("content")
     }
+
+
+def matched_names(row, product_id):
+    """记录的是匹配工具输入的名字。旧报告只有成功时由工具返回的 ID，没有 status。"""
+    return list(dict.fromkeys(
+        call["product_name"].strip() for call in row.get("calls", [])
+        if call.get("name") == "match_product_name"
+        and not call.get("invalid") and not call.get("rejected")
+        and type(call.get("product_id")) is int and call["product_id"] == product_id
+        and call.get("match_status", "matched") == "matched"
+        and isinstance(call.get("product_name"), str) and call["product_name"].strip()
+    ))
+
+
+def _recommendation_calls_ok(row):
+    """按执行顺序校验推荐，可选的条款核实只能针对已经查询到的候选产品。"""
+    categories = set()
+    candidate_ids = set()
+    # 旧报告只保留了候选名称，无法从数据库追溯当时的在售目录。
+    legacy_names = {normalized(name) for name in row["products"]}
+    has_ids = any("candidate_ids" in call for call in row["calls"])
+    matched_id = None
+    queried_ids = set()
+    for call in row["calls"]:
+        if call.get("rejected"):
+            return False
+        name = call["name"]
+        if name == "query_candidate_products":
+            categories.update(call["categories"])
+            candidate_ids.update(call.get("candidate_ids", []))
+        elif name == "match_product_name":
+            matched_id = call.get("product_id")
+            if not categories or type(matched_id) is not int or matched_id <= 0:
+                return False
+            if has_ids:
+                if matched_id not in candidate_ids:
+                    return False
+            elif normalized(call.get("product_name", "")) not in legacy_names:
+                return False
+        elif name == "query_product_clause":
+            if matched_id is None or call.get("product_id") != matched_id or not call.get("valid_query"):
+                return False
+            queried_ids.add(matched_id)
+        else:
+            return False
+    return categories == set(row["case"]["categories"]) and all(
+        doc.get("product_id") in queried_ids for doc in row.get("sources", {}).values()
+    )
 
 
 def agent_outcome(row):
@@ -102,8 +152,10 @@ def agent_outcome(row):
     calls = row["calls"]
     answer = row["answer"]
     interrupted = row["interrupted"]
-    body = normalized(REFERENCE.sub("", answer))
-    patterns_ok = all(re.search(pattern, body) for pattern in case.get("answer_patterns", []))
+    text = normalize("NFKC", REFERENCE.sub("", answer)).lower()
+    # 证据和产品名可忽略标点，回答的数值需区分 1.4、14 和 1.4%。
+    pattern_body = re.sub(r"(?<!\d)\.|\.(?!\d)|[^\w.%]|_", "", text)
+    patterns_ok = all(re.search(pattern, pattern_body) for pattern in case.get("answer_patterns", []))
     answered = bool(answer.strip()) and patterns_ok and not interrupted
     names = {c["name"] for c in calls}
     if case.get("no_tool"):
@@ -112,6 +164,15 @@ def agent_outcome(row):
     candidates = "query_candidate_products"
     matcher = "match_product_name"
     matches = [c for c in calls if c["name"] == matcher]
+    if "match_status" in case:
+        correct = (
+            len(calls) == len(matches) == 1
+            and matches[0].get("match_status") == case["match_status"]
+            and matches[0].get("product_id") is None
+            and normalized(case["product_hint"]) in normalized(matches[0]["product_name"])
+            and row["tools_succeeded"]
+        )
+        return correct, correct and answered and not citation_ids(answer)
     if "save_product_id" in case:
         saves = [c for c in calls if c["name"] == "save_insurance_plan"]
         correct = (
@@ -122,12 +183,18 @@ def agent_outcome(row):
         return correct, correct and interrupted and row["pending_ids"] == [case["save_product_id"]]
 
     if "categories" in case:
-        categories = {cat for c in calls for cat in c.get("categories", [])}
-        correct = names == {candidates} and categories == set(case["categories"])
+        correct = _recommendation_calls_ok(row)
+        body = normalized(text)
         mentioned = any(
             normalized(name) and normalized(name) in body
             for name in row["products"]
         )
+        if len(case["categories"]) > 1 and "products_by_category" in row:
+            mentioned = all(
+                any(normalized(name) and normalized(name) in body
+                    for name in row["products_by_category"].get(category, []))
+                for category in case["categories"]
+            )
         return correct, correct and answered and mentioned and row["tools_succeeded"]
 
     clause = "query_product_clause"

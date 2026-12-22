@@ -3,6 +3,7 @@ from typing import NotRequired
 from langchain_core.messages import AIMessage, SystemMessage
 from langgraph.graph import StateGraph
 
+from app.agents.memory_context import model_history
 from app.agents.schemas import InsuranceAgentState
 from app.core.llm import create_chat_model
 from app.core.logging import get_logger
@@ -53,9 +54,8 @@ class ChitchatAgent:
                 ]
             }
 
-        response = await self.model.ainvoke(
-            [SystemMessage(content=SYSTEM_MESSAGE), *state["messages"]]
-        )
+        brief, recent = model_history(state)
+        response = await self.model.ainvoke([SystemMessage(content=SYSTEM_MESSAGE + brief), *recent])
         return {
             "messages": [response],
             "chitchat_count": count + 1,
